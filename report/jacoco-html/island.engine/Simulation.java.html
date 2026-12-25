@@ -1,0 +1,213 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>Simulation.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">Остров (Island)</a> &gt; <a href="index.source.html" class="el_package">island.engine</a> &gt; <span class="el_source">Simulation.java</span></div><h1>Simulation.java</h1><pre class="source lang-java linenums">package island.engine;
+
+import island.config.Config;
+import island.model.Animal;
+import island.model.Island;
+import island.model.Location;
+import island.model.Plant;
+import island.model.SpeciesType;
+import island.util.RandomUtil;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.concurrent.*;
+import java.util.concurrent.atomic.AtomicInteger;
+
+/**
+ * Запускает симуляцию.
+ * Scheduled-пул (3 потока) по расписанию запускает три задания:
+ * рост растений, жизненный цикл животных, вывод статистики.
+ * Внутри жизненного цикла работает обычный пул: каждая строка острова обрабатывается отдельной задачей.
+ */
+<span class="fc" id="L23">public class Simulation {</span>
+
+<span class="fc" id="L25">    private final Island island = new Island();</span>
+<span class="fc" id="L26">    private final AtomicInteger tick = new AtomicInteger();</span>
+<span class="fc" id="L27">    private final CountDownLatch finished = new CountDownLatch(1);</span>
+    private volatile boolean running;
+
+<span class="fc" id="L30">    private final ScheduledExecutorService scheduler = Executors.newScheduledThreadPool(3, Simulation::daemon);</span>
+<span class="fc" id="L31">    private final ExecutorService workers =</span>
+<span class="fc" id="L32">            Executors.newFixedThreadPool(Runtime.getRuntime().availableProcessors(), Simulation::daemon);</span>
+
+    private static Thread daemon(Runnable r) {
+<span class="fc" id="L35">        Thread t = new Thread(r);</span>
+<span class="fc" id="L36">        t.setDaemon(true);      // чтобы потоки не мешали закрытию программы</span>
+<span class="fc" id="L37">        return t;</span>
+    }
+
+    public void start() {
+<span class="fc" id="L41">        running = true;</span>
+<span class="fc" id="L42">        long period = Config.TICK_MILLIS;</span>
+<span class="fc" id="L43">        scheduler.scheduleAtFixedRate(this::growPlants, 0, period, TimeUnit.MILLISECONDS);</span>
+<span class="fc" id="L44">        scheduler.scheduleAtFixedRate(this::animalsLifeCycle, 0, period, TimeUnit.MILLISECONDS);</span>
+        // статистика печатается в середине такта, когда жизненный цикл уже отработал
+<span class="fc" id="L46">        scheduler.scheduleAtFixedRate(this::printStatistics, period / 2, period, TimeUnit.MILLISECONDS);</span>
+<span class="fc" id="L47">    }</span>
+
+    public void stop() {
+<span class="fc" id="L50">        running = false;</span>
+<span class="fc" id="L51">        scheduler.shutdownNow();</span>
+<span class="fc" id="L52">        workers.shutdownNow();</span>
+<span class="fc" id="L53">        finished.countDown();</span>
+<span class="fc" id="L54">    }</span>
+
+    public void awaitFinish() {
+        try {
+<span class="fc" id="L58">            finished.await();</span>
+<span class="fc" id="L59">        } catch (InterruptedException e) {</span>
+<span class="fc" id="L60">            Thread.currentThread().interrupt();</span>
+<span class="fc" id="L61">        }</span>
+<span class="fc" id="L62">    }</span>
+
+<span class="fc" id="L64">    public Island getIsland() { return island; }</span>
+<span class="fc" id="L65">    public int getTick() { return tick.get(); }</span>
+<span class="fc" id="L66">    public boolean isRunning() { return running; }</span>
+
+    // ---------- Задание 1: рост растений ----------
+
+    private void growPlants() {
+        try {
+<span class="fc bfc" id="L72" title="All 2 branches covered.">            for (int x = 0; x &lt; island.getWidth(); x++) {</span>
+<span class="fc bfc" id="L73" title="All 2 branches covered.">                for (int y = 0; y &lt; island.getHeight(); y++) {</span>
+<span class="fc" id="L74">                    Location loc = island.getLocation(x, y);</span>
+<span class="fc" id="L75">                    loc.lock();</span>
+                    try {
+<span class="fc" id="L77">                        loc.growPlants(RandomUtil.nextInt(0, Config.PLANT_GROWTH_MAX));</span>
+                    } finally {
+<span class="fc" id="L79">                        loc.unlock();</span>
+                    }
+                }
+            }
+<span class="nc" id="L83">        } catch (Exception e) {</span>
+<span class="nc" id="L84">            e.printStackTrace();</span>
+<span class="fc" id="L85">        }</span>
+<span class="fc" id="L86">    }</span>
+
+    // ---------- Задание 2: жизненный цикл животных ----------
+
+    private void animalsLifeCycle() {
+        try {
+<span class="fc" id="L92">            int currentTick = tick.incrementAndGet();</span>
+<span class="fc" id="L93">            List&lt;Callable&lt;Void&gt;&gt; jobs = new ArrayList&lt;&gt;();</span>
+<span class="fc bfc" id="L94" title="All 2 branches covered.">            for (int y = 0; y &lt; island.getHeight(); y++) {</span>
+<span class="fc" id="L95">                final int row = y;</span>
+<span class="fc" id="L96">                jobs.add(() -&gt; {</span>
+<span class="fc bfc" id="L97" title="All 2 branches covered.">                    for (int x = 0; x &lt; island.getWidth(); x++) {</span>
+<span class="fc" id="L98">                        processLocation(island.getLocation(x, row), currentTick);</span>
+                    }
+<span class="fc" id="L100">                    return null;</span>
+                });
+            }
+<span class="fc bfc" id="L103" title="All 2 branches covered.">            for (Future&lt;Void&gt; f : workers.invokeAll(jobs)) {</span>
+<span class="fc" id="L104">                f.get();        // чтобы увидеть исключения из задач</span>
+<span class="fc" id="L105">            }</span>
+<span class="fc" id="L106">        } catch (InterruptedException e) {</span>
+<span class="fc" id="L107">            Thread.currentThread().interrupt();</span>
+<span class="nc" id="L108">        } catch (Exception e) {</span>
+<span class="nc" id="L109">            e.printStackTrace();</span>
+<span class="fc" id="L110">        }</span>
+<span class="fc" id="L111">    }</span>
+
+    /** Один такт для всех животных одной клетки: покушать, размножиться, проголодаться, потом ходить. */
+    private void processLocation(Location loc, int currentTick) {
+<span class="fc" id="L115">        List&lt;Animal&gt; movers = new ArrayList&lt;&gt;();</span>
+<span class="fc" id="L116">        loc.lock();</span>
+        try {
+<span class="fc bfc" id="L118" title="All 2 branches covered.">            for (Animal animal : loc.snapshot()) {</span>
+<span class="fc bfc" id="L119" title="All 4 branches covered.">                if (!animal.isAlive() || animal.getLastTick() == currentTick) {</span>
+<span class="fc" id="L120">                    continue;       // уже съели или уже ходило в этом такте</span>
+                }
+<span class="fc" id="L122">                animal.setLastTick(currentTick);</span>
+<span class="fc" id="L123">                animal.eat(loc);</span>
+<span class="fc" id="L124">                animal.reproduce(loc, currentTick);</span>
+<span class="fc" id="L125">                animal.starve(loc);</span>
+<span class="pc bpc" id="L126" title="1 of 2 branches missed.">                if (animal.isAlive()) {</span>
+<span class="fc" id="L127">                    movers.add(animal);</span>
+                }
+<span class="fc" id="L129">            }</span>
+        } finally {
+<span class="fc" id="L131">            loc.unlock();</span>
+        }
+<span class="fc bfc" id="L133" title="All 2 branches covered.">        for (Animal animal : movers) {</span>
+<span class="fc" id="L134">            move(animal, loc);</span>
+<span class="fc" id="L135">        }</span>
+<span class="fc" id="L136">    }</span>
+
+    /** Перемещение. Две клетки никогда не блокируются одновременно, поэтому deadlock невозможен. */
+    private void move(Animal animal, Location from) {
+<span class="fc bfc" id="L140" title="All 2 branches covered.">        if (!animal.isAlive()) {</span>
+<span class="fc" id="L141">            return;                 // съели, пока ждало своей очереди</span>
+        }
+<span class="fc" id="L143">        int[] d = animal.chooseDirection();</span>
+<span class="fc" id="L144">        int nx = clamp(from.getX() + d[0], island.getWidth() - 1);</span>
+<span class="fc" id="L145">        int ny = clamp(from.getY() + d[1], island.getHeight() - 1);</span>
+<span class="fc" id="L146">        Location to = island.getLocation(nx, ny);</span>
+<span class="fc bfc" id="L147" title="All 2 branches covered.">        if (to == from) {</span>
+<span class="fc" id="L148">            return;</span>
+        }
+
+<span class="fc" id="L151">        from.lock();</span>
+        try {
+<span class="pc bpc" id="L153" title="1 of 2 branches missed.">            if (!from.remove(animal)) {</span>
+<span class="nc" id="L154">                return;</span>
+            }
+        } finally {
+<span class="fc" id="L157">            from.unlock();</span>
+        }
+
+<span class="fc" id="L160">        boolean moved = false;</span>
+<span class="fc" id="L161">        to.lock();</span>
+        try {
+<span class="fc bfc" id="L163" title="All 2 branches covered.">            if (to.count(animal.getType()) &lt; animal.getType().getMaxPerCell()) {</span>
+<span class="fc" id="L164">                to.add(animal);</span>
+<span class="fc" id="L165">                moved = true;</span>
+            }
+        } finally {
+<span class="fc" id="L168">            to.unlock();</span>
+        }
+
+<span class="fc bfc" id="L171" title="All 2 branches covered.">        if (!moved) {               // там нет места: возвращаемся обратно</span>
+<span class="fc" id="L172">            from.lock();</span>
+            try {
+<span class="fc" id="L174">                from.add(animal);</span>
+            } finally {
+<span class="fc" id="L176">                from.unlock();</span>
+            }
+        }
+<span class="fc" id="L179">    }</span>
+
+    private static int clamp(int value, int max) {
+<span class="fc" id="L182">        return Math.max(0, Math.min(max, value));</span>
+    }
+
+    // ---------- Задание 3: статистика в консоль ----------
+
+    private void printStatistics() {
+        try {
+<span class="fc" id="L189">            Map&lt;SpeciesType, Integer&gt; counts = island.countAnimals();</span>
+<span class="fc" id="L190">            int total = 0;</span>
+<span class="fc" id="L191">            StringBuilder sb = new StringBuilder(&quot;Такт &quot;).append(tick.get()).append(&quot; | &quot;);</span>
+<span class="fc bfc" id="L192" title="All 2 branches covered.">            for (SpeciesType t : SpeciesType.VALUES) {</span>
+<span class="fc" id="L193">                int c = counts.get(t);</span>
+<span class="fc" id="L194">                total += c;</span>
+<span class="fc" id="L195">                sb.append(t.getEmoji()).append(' ').append(c).append(&quot;  &quot;);</span>
+            }
+<span class="fc" id="L197">            sb.append(&quot;| &quot;).append(Plant.EMOJI).append(' ').append(island.countPlants())</span>
+<span class="fc" id="L198">              .append(&quot; | всего животных: &quot;).append(total);</span>
+<span class="fc" id="L199">            System.out.println(sb);</span>
+
+<span class="fc bfc" id="L201" title="All 2 branches covered.">            if (total == 0) {</span>
+<span class="fc" id="L202">                System.out.println(&quot;Все животные вымерли. Симуляция остановлена.&quot;);</span>
+<span class="fc" id="L203">                stop();</span>
+            } else if (Config.MAX_TICKS &gt; 0 &amp;&amp; tick.get() &gt;= Config.MAX_TICKS) {
+                System.out.println(&quot;Достигнут лимит тактов. Симуляция остановлена.&quot;);
+                stop();
+            }
+<span class="nc" id="L208">        } catch (Exception e) {</span>
+<span class="nc" id="L209">            e.printStackTrace();</span>
+<span class="fc" id="L210">        }</span>
+<span class="fc" id="L211">    }</span>
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.11.0000</span></div></body></html>

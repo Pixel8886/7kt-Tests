@@ -1,0 +1,25 @@
+GROUP,PACKAGE,CLASS,INSTRUCTION_MISSED,INSTRUCTION_COVERED,BRANCH_MISSED,BRANCH_COVERED,LINE_MISSED,LINE_COVERED,COMPLEXITY_MISSED,COMPLEXITY_COVERED,METHOD_MISSED,METHOD_COVERED
+Остров (Island),island.model.predator,Fox,0,4,0,0,0,2,0,1,0,1
+Остров (Island),island.model.predator,Bear,0,4,0,0,0,2,0,1,0,1
+Остров (Island),island.model.predator,Eagle,0,4,0,0,0,2,0,1,0,1
+Остров (Island),island.model.predator,Boa,0,4,0,0,0,2,0,1,0,1
+Остров (Island),island.model.predator,Wolf,0,4,0,0,0,2,0,1,0,1
+Остров (Island),island.model,Animal,0,282,3,41,0,65,3,32,0,12
+Остров (Island),island.model,Herbivore,0,11,0,0,0,5,0,2,0,2
+Остров (Island),island.model,Predator,0,8,0,0,0,4,0,2,0,2
+Остров (Island),island.model,Location,0,183,1,15,0,39,1,22,0,15
+Остров (Island),island.model,SpeciesType,0,249,0,0,0,33,0,9,0,9
+Остров (Island),island.model,Island,3,252,2,22,1,37,2,17,0,7
+Остров (Island),island.model.herbivore,Rabbit,0,4,0,0,0,2,0,1,0,1
+Остров (Island),island.model.herbivore,Duck,0,4,0,0,0,2,0,1,0,1
+Остров (Island),island.model.herbivore,Boar,0,4,0,0,0,2,0,1,0,1
+Остров (Island),island.model.herbivore,Caterpillar,0,4,0,0,0,2,0,1,0,1
+Остров (Island),island.model.herbivore,Sheep,0,4,0,0,0,2,0,1,0,1
+Остров (Island),island.model.herbivore,Goat,0,4,0,0,0,2,0,1,0,1
+Остров (Island),island.model.herbivore,Horse,0,4,0,0,0,2,0,1,0,1
+Остров (Island),island.model.herbivore,Buffalo,0,4,0,0,0,2,0,1,0,1
+Остров (Island),island.model.herbivore,Deer,0,4,0,0,0,2,0,1,0,1
+Остров (Island),island.model.herbivore,Mouse,0,4,0,0,0,2,0,1,0,1
+Остров (Island),island.util,RandomUtil,0,16,0,2,0,2,0,3,0,2
+Остров (Island),island.config,Config,0,1261,0,0,0,37,0,5,0,5
+Остров (Island),island.engine,Simulation,10,443,2,32,7,107,2,30,0,15

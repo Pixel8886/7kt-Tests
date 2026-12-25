@@ -1,0 +1,62 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>SpeciesType.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">Остров (Island)</a> &gt; <a href="index.source.html" class="el_package">island.model</a> &gt; <span class="el_source">SpeciesType.java</span></div><h1>SpeciesType.java</h1><pre class="source lang-java linenums">package island.model;
+
+import island.model.herbivore.*;
+import island.model.predator.*;
+
+import java.util.function.Supplier;
+
+/**
+ * Все виды животных и их характеристики из таблицы №2.
+ * Порядок констант совпадает с порядком строк/столбцов таблицы №1.
+ */
+<span class="fc" id="L12">public enum SpeciesType {</span>
+    //          эмодзи  название       вес    макс  скор. еда(кг)  конструктор
+<span class="fc" id="L14">    WOLF       (&quot;🐺&quot;, &quot;Волк&quot;,        50,    30,  3,  8,    Wolf::new),</span>
+<span class="fc" id="L15">    BOA        (&quot;🐍&quot;, &quot;Удав&quot;,        15,    30,  1,  3,    Boa::new),</span>
+<span class="fc" id="L16">    FOX        (&quot;🦊&quot;, &quot;Лиса&quot;,         8,    30,  2,  2,    Fox::new),</span>
+<span class="fc" id="L17">    BEAR       (&quot;🐻&quot;, &quot;Медведь&quot;,    500,     5,  2,  80,   Bear::new),</span>
+<span class="fc" id="L18">    EAGLE      (&quot;🦅&quot;, &quot;Орел&quot;,         6,    20,  3,  1,    Eagle::new),</span>
+<span class="fc" id="L19">    HORSE      (&quot;🐎&quot;, &quot;Лошадь&quot;,     400,    20,  4,  60,   Horse::new),</span>
+<span class="fc" id="L20">    DEER       (&quot;🦌&quot;, &quot;Олень&quot;,      300,    20,  4,  50,   Deer::new),</span>
+<span class="fc" id="L21">    RABBIT     (&quot;🐇&quot;, &quot;Кролик&quot;,       2,   150,  2,  0.45, Rabbit::new),</span>
+<span class="fc" id="L22">    MOUSE      (&quot;🐁&quot;, &quot;Мышь&quot;,      0.05,   500,  1,  0.01, Mouse::new),</span>
+<span class="fc" id="L23">    GOAT       (&quot;🐐&quot;, &quot;Коза&quot;,        60,   140,  3,  10,   Goat::new),</span>
+<span class="fc" id="L24">    SHEEP      (&quot;🐑&quot;, &quot;Овца&quot;,        70,   140,  3,  15,   Sheep::new),</span>
+<span class="fc" id="L25">    BOAR       (&quot;🐗&quot;, &quot;Кабан&quot;,      400,    50,  2,  50,   Boar::new),</span>
+<span class="fc" id="L26">    BUFFALO    (&quot;🐃&quot;, &quot;Буйвол&quot;,     700,    10,  3,  100,  Buffalo::new),</span>
+<span class="fc" id="L27">    DUCK       (&quot;🦆&quot;, &quot;Утка&quot;,         1,   200,  4,  0.15, Duck::new),</span>
+<span class="fc" id="L28">    CATERPILLAR(&quot;🐛&quot;, &quot;Гусеница&quot;,  0.01,  1000,  0,  0,    Caterpillar::new);</span>
+
+<span class="fc" id="L30">    public static final SpeciesType[] VALUES = values();</span>
+
+    private final String emoji;
+    private final String title;
+    private final double weight;
+    private final int maxPerCell;
+    private final int speed;
+    private final double foodNeeded;
+    private final Supplier&lt;Animal&gt; factory;
+
+    SpeciesType(String emoji, String title, double weight, int maxPerCell,
+<span class="fc" id="L41">                int speed, double foodNeeded, Supplier&lt;Animal&gt; factory) {</span>
+<span class="fc" id="L42">        this.emoji = emoji;</span>
+<span class="fc" id="L43">        this.title = title;</span>
+<span class="fc" id="L44">        this.weight = weight;</span>
+<span class="fc" id="L45">        this.maxPerCell = maxPerCell;</span>
+<span class="fc" id="L46">        this.speed = speed;</span>
+<span class="fc" id="L47">        this.foodNeeded = foodNeeded;</span>
+<span class="fc" id="L48">        this.factory = factory;</span>
+<span class="fc" id="L49">    }</span>
+
+    public Animal create() {
+<span class="fc" id="L52">        return factory.get();</span>
+    }
+
+<span class="fc" id="L55">    public String getEmoji() { return emoji; }</span>
+<span class="fc" id="L56">    public String getTitle() { return title; }</span>
+<span class="fc" id="L57">    public double getWeight() { return weight; }</span>
+<span class="fc" id="L58">    public int getMaxPerCell() { return maxPerCell; }</span>
+<span class="fc" id="L59">    public int getSpeed() { return speed; }</span>
+<span class="fc" id="L60">    public double getFoodNeeded() { return foodNeeded; }</span>
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.11.0000</span></div></body></html>

@@ -1,0 +1,118 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>Animal.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">Остров (Island)</a> &gt; <a href="index.source.html" class="el_package">island.model</a> &gt; <span class="el_source">Animal.java</span></div><h1>Animal.java</h1><pre class="source lang-java linenums">package island.model;
+
+import island.config.Config;
+import island.util.RandomUtil;
+
+/** Общее поведение всех животных. */
+public abstract class Animal {
+
+    private final SpeciesType type;
+    private double satiety;                 // сколько кг уже съедено (насыщение)
+<span class="fc" id="L11">    private volatile boolean alive = true;</span>
+<span class="fc" id="L12">    private volatile int lastTick = -1;     // чтобы животное не ходило дважды за такт</span>
+
+<span class="fc" id="L14">    protected Animal(SpeciesType type) {</span>
+<span class="fc" id="L15">        this.type = type;</span>
+<span class="fc" id="L16">        this.satiety = type.getFoodNeeded() * Config.START_SATIETY;</span>
+<span class="fc" id="L17">    }</span>
+
+    /** Покушать: хищник и травоядное делают это по-разному. */
+    public abstract void eat(Location location);
+
+    /** Съесть другое животное с этой клетки (вероятности из таблицы №1). */
+    protected void eatAnimals(Location location) {
+<span class="fc" id="L24">        double need = type.getFoodNeeded();</span>
+<span class="fc bfc" id="L25" title="All 4 branches covered.">        for (int i = 0; i &lt; Config.EAT_ATTEMPTS &amp;&amp; satiety &lt; need; i++) {</span>
+<span class="fc" id="L26">            SpeciesType preyType = pickPrey(location);</span>
+<span class="fc bfc" id="L27" title="All 2 branches covered.">            if (preyType == null) {</span>
+<span class="fc" id="L28">                return;</span>
+            }
+<span class="fc bfc" id="L30" title="All 2 branches covered.">            if (RandomUtil.chance(Config.eatChance(type, preyType))) {</span>
+<span class="fc" id="L31">                Animal prey = location.randomOf(preyType);</span>
+<span class="pc bpc" id="L32" title="2 of 4 branches missed.">                if (prey != null &amp;&amp; prey != this) {</span>
+<span class="fc" id="L33">                    prey.die(location);</span>
+<span class="fc" id="L34">                    satiety = Math.min(need, satiety + preyType.getWeight());</span>
+                }
+            }
+        }
+<span class="fc" id="L38">    }</span>
+
+    /** Съесть растения с этой клетки. */
+    protected void eatPlants(Location location) {
+<span class="fc" id="L42">        double need = type.getFoodNeeded() - satiety;</span>
+<span class="pc bpc" id="L43" title="1 of 4 branches missed.">        if (need &lt;= 0 || !RandomUtil.chance(Config.plantEatChance(type))) {</span>
+<span class="fc" id="L44">            return;</span>
+        }
+<span class="fc" id="L46">        int wanted = (int) Math.ceil(need / Plant.WEIGHT);</span>
+<span class="fc" id="L47">        int eaten = location.takePlants(wanted);</span>
+<span class="fc" id="L48">        satiety = Math.min(type.getFoodNeeded(), satiety + eaten * Plant.WEIGHT);</span>
+<span class="fc" id="L49">    }</span>
+
+    /** Случайно выбирает вид добычи, который есть на клетке и которого можно съесть. */
+    private SpeciesType pickPrey(Location location) {
+<span class="fc" id="L53">        SpeciesType chosen = null;</span>
+<span class="fc" id="L54">        int seen = 0;</span>
+<span class="fc bfc" id="L55" title="All 2 branches covered.">        for (SpeciesType t : SpeciesType.VALUES) {</span>
+<span class="fc bfc" id="L56" title="All 4 branches covered.">            if (Config.eatChance(type, t) &gt; 0 &amp;&amp; location.count(t) &gt; 0) {</span>
+<span class="fc" id="L57">                seen++;</span>
+<span class="fc bfc" id="L58" title="All 2 branches covered.">                if (RandomUtil.nextInt(1, seen) == 1) {</span>
+<span class="fc" id="L59">                    chosen = t;</span>
+                }
+            }
+        }
+<span class="fc" id="L63">        return chosen;</span>
+    }
+
+    /** Размножиться: нужна пара того же вида на клетке. */
+    public void reproduce(Location location, int tick) {
+<span class="fc bfc" id="L68" title="All 2 branches covered.">        if (location.count(type) &lt; 2</span>
+<span class="fc bfc" id="L69" title="All 2 branches covered.">                || satiety &lt; type.getFoodNeeded() * 0.5</span>
+<span class="fc bfc" id="L70" title="All 2 branches covered.">                || !RandomUtil.chance(Config.REPRODUCE_CHANCE)) {</span>
+<span class="fc" id="L71">            return;</span>
+        }
+<span class="fc bfc" id="L73" title="All 4 branches covered.">        for (int i = 0; i &lt; Config.litter(type) &amp;&amp; location.count(type) &lt; type.getMaxPerCell(); i++) {</span>
+<span class="fc" id="L74">            Animal child = type.create();</span>
+<span class="fc" id="L75">            child.lastTick = tick;          // детёныш начнёт действовать со следующего такта</span>
+<span class="fc" id="L76">            location.add(child);</span>
+        }
+<span class="fc" id="L78">    }</span>
+
+    /** Выбрать направление: возвращает смещение {dx, dy} не более speed клеток. */
+    public int[] chooseDirection() {
+<span class="fc" id="L82">        int steps = RandomUtil.nextInt(0, type.getSpeed());</span>
+<span class="fc" id="L83">        int dx = 0;</span>
+<span class="fc" id="L84">        int dy = 0;</span>
+<span class="fc bfc" id="L85" title="All 2 branches covered.">        for (int i = 0; i &lt; steps; i++) {</span>
+<span class="fc bfc" id="L86" title="All 4 branches covered.">            switch (RandomUtil.nextInt(0, 3)) {</span>
+<span class="fc" id="L87">                case 0 -&gt; dx++;</span>
+<span class="fc" id="L88">                case 1 -&gt; dx--;</span>
+<span class="fc" id="L89">                case 2 -&gt; dy++;</span>
+<span class="fc" id="L90">                default -&gt; dy--;</span>
+            }
+        }
+<span class="fc" id="L93">        return new int[]{dx, dy};</span>
+    }
+
+    /** Проголодаться; если насыщение кончилось, животное умирает. */
+    public void starve(Location location) {
+<span class="fc" id="L98">        double need = type.getFoodNeeded();</span>
+<span class="fc bfc" id="L99" title="All 2 branches covered.">        if (need &lt;= 0) {</span>
+<span class="fc" id="L100">            return;</span>
+        }
+<span class="fc" id="L102">        satiety -= need * Config.HUNGER_RATE;</span>
+<span class="fc bfc" id="L103" title="All 2 branches covered.">        if (satiety &lt;= 0) {</span>
+<span class="fc" id="L104">            die(location);</span>
+        }
+<span class="fc" id="L106">    }</span>
+
+    public void die(Location location) {
+<span class="fc" id="L109">        alive = false;</span>
+<span class="fc" id="L110">        location.remove(this);</span>
+<span class="fc" id="L111">    }</span>
+
+<span class="fc" id="L113">    public SpeciesType getType() { return type; }</span>
+<span class="fc" id="L114">    public boolean isAlive() { return alive; }</span>
+<span class="fc" id="L115">    public int getLastTick() { return lastTick; }</span>
+<span class="fc" id="L116">    public void setLastTick(int tick) { this.lastTick = tick; }</span>
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.11.0000</span></div></body></html>
